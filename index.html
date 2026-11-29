@@ -305,14 +305,17 @@
   .rp-qt tr.cat i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
   .rp-qt .who{color:var(--ink-soft);font-size:.92em;}
   .rp-done{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--green-deep);border-radius:999px;padding:0 .7em;margin-right:.4em;vertical-align:1px;line-height:1.6;}
+  /* 余白は各ページの中身（.rp の内側の余白を各ページにくり返す）で取る。
+     Chrome の印刷画面で「余白：なし」が選ばれていても、詰まって見えないようにするため。
+     下の 10mm はページ番号用（「余白：なし」のときはページ番号だけ出ない） */
   @page{
-    size:A4;margin:13mm 12mm 15mm;
-    @bottom-right{content:counter(page) " / " counter(pages);font-size:8pt;color:#8a8a8a;}
+    size:A4;margin:0 0 10mm;
+    @bottom-right{content:counter(page) " / " counter(pages);font-size:8pt;color:#8a8a8a;padding-right:12mm;}
   }
   @media print{
     body.reporting{background:#fff;}
     .rp-tools{display:none;}
-    .rp{padding:0;max-width:none;}
+    .rp{padding:12mm 12mm 6mm;max-width:none;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
     .rp h2{break-after:avoid;}
     .rp-list{break-before:page;}   /* 質問一覧は2ページ目から */
     .rp-list h2{margin-top:0;}
