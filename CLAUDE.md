@@ -32,6 +32,7 @@
 - index.html は `api/config.php` が JSON を返せばサーバ版（`state.server = true`）、返さなければ従来の `config.json`。サーバ版では取り上げ済み・事前質問の表示を `api/state.php` で共有（3秒ごとに `fetchSharedState`、変更は `postSharedState`、`X-Koemiru: 1` ヘッダー、`localEditAt` で古い応答を捨てる）。localStorage は使わない。
 
 ## 主な機能と実装の要点
+- **バージョン表示**: `index.html` 冒頭の `APP_VERSION` / `APP_DATE`。画面左上（`#appVer`）・フッター（`#footVer`）・開催レポートの作成日時の下に出る。`window.KOEMIRU_VERSION` でも確認可。**機能を変えたら番号を上げ、manual.html の「更新履歴」（#history）とリード文の対応版も合わせる。**
 - **自動更新**: `refreshIfChanged` がCSV本文を前回と比較し、変化があったときだけ再集計・再描画する。列の選択は保持する。
 - **事前質問の表示切替**: `state.showPre` が false の間、`runAggregate` で `preQuestionColumn` の値が `preQuestionValue` の行を集計から外す（`seenQuestions` にも入れないので、表示に切り替えたとき新着として光る）。ボタンは `#preToggleBtn`（mode-bar 内）。状態は localStorage（キー `koemiru-showPre:<document.title>`）に保存。
 - **0件時のQR案内**: `body.no-questions`（`runAggregate` で切替）かつ投影モードのとき `#emptyGuide` を表示。見出し行だけのCSV（回答0件）も読み込み成功として扱う（以前は失敗扱いで、自動更新が始まらなかった）。

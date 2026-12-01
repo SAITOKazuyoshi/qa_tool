@@ -49,6 +49,7 @@
   .logo-mark{width:58px;height:58px;flex-shrink:0;}
   @media (max-width:600px){.logo-mark{width:44px;height:44px;}}
 
+  header.page .app-ver{margin-left:8px;font-size:11px;color:var(--ink-soft);font-weight:700;}
   header.page .eyebrow{
     display:inline-block;
     font-family:'JetBrains Mono',monospace;
@@ -195,6 +196,7 @@
   .qitem .qmeta{font-family:'JetBrains Mono',monospace;font-size:11.5px;color:var(--ink-soft);margin-bottom:4px;}
   .empty-note{color:var(--ink-soft);font-size:13.5px;padding:20px 0;text-align:center;}
 
+  .foot-ver{margin-top:6px;}
   footer{margin-top:60px;padding-top:20px;border-top:1px solid var(--line);font-size:12px;color:var(--ink-soft);}
   .divider-or{color:var(--ink-soft);}
 
@@ -458,7 +460,7 @@
           <circle cx="24" cy="42" r="6" fill="#7b6ef6"/>
         </svg>
         <div>
-          <div class="eyebrow">SEMINAR Q&A TOOL</div>
+          <div class="eyebrow">SEMINAR Q&A TOOL</div><span class="app-ver" id="appVer"></span>
           <h1>コエミル</h1>
           <div class="event-line" id="eventLine"></div>
           <a class="kit-link" href="form-kit.html" target="_blank" rel="noopener">フォーム素材づくり（ヘッダー画像・QRコード案内・紙の質問用紙）→</a>
@@ -548,6 +550,7 @@
 
   <footer>
     データはブラウザ内でのみ処理され、外部には送信されません。集計対象は指定したスプレッドシートの内容のみです。
+    <div class="foot-ver" id="footVer"></div>
   </footer>
 
 </div>
@@ -601,6 +604,12 @@
 (function(){
   "use strict";
 
+  // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
+  var APP_VERSION = "1.6";
+  var APP_DATE = "2026-12-01";
+  var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
+  window.KOEMIRU_VERSION = APP_VERSION;
+
   // ---- デフォルト除外語（頻出しすぎて意味を持たない語） ----
   var DEFAULT_STOPWORDS = [
     "質問","教えて","ください","お願いします","でしょうか","ですか","こんにちは",
@@ -652,8 +661,10 @@
    "mapSection","qCol","catCol","excludeWords","aggregateBtn",
    "resultSection","cloudCanvas","catList",
    "listSection","filterTag","qListBody","clearFilterBtn","presentModeBtn","preToggleBtn","doneResetBtn","pbStatus","reportBtn","reportView",
-   "kwModal","kwCard","kwTitle","kwBody","kwClose","pbEvent","pbCount","eventLine"
+   "kwModal","kwCard","kwTitle","kwBody","kwClose","pbEvent","pbCount","eventLine","appVer","footVer"
   ].forEach(function(id){ els[id] = document.getElementById(id); });
+  els.appVer.textContent = VERSION_TEXT;
+  els.footVer.textContent = "コエミル " + VERSION_TEXT;
 
   function showStatus(msg, type){
     els.statusBox.textContent = msg;
@@ -1782,7 +1793,8 @@
           '<button type="button" id="rpPrint" disabled>ワードクラウドを作成中…</button><button type="button" class="ghost" id="rpClose">閉じる</button></div>' +
         '<div class="rp-head">' +
           '<div class="rp-top"><h1>開催レポート</h1><div class="rp-date">' + dateText +
-            '作成：' + now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + hhmm(now) + '</div></div>' +
+            '作成：' + now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + hhmm(now) +
+            '<br>コエミル Ver. ' + APP_VERSION + '</div></div>' +
           '<p class="rp-title">' + escapeHtml(title) + '</p>' +
           (state.speaker ? '<p class="rp-speaker">' + escapeHtml(state.speaker) + '</p>' : "") +
         '</div>' +
