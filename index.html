@@ -463,9 +463,10 @@
           <div class="eyebrow">SEMINAR Q&A TOOL</div><span class="app-ver" id="appVer"></span>
           <h1>コエミル</h1>
           <div class="event-line" id="eventLine"></div>
-          <a class="kit-link" href="form-kit.html" target="_blank" rel="noopener">フォーム素材づくり（ヘッダー画像・QRコード案内・紙の質問用紙）→</a>
+          <a class="kit-link" id="kitLink" href="form-kit.html" target="_blank" rel="noopener">フォーム素材づくり（ヘッダー画像・QRコード案内・紙の質問用紙）→</a>
           <a class="kit-link" href="manual.html" target="_blank" rel="noopener">投影モードの操作マニュアル →</a>
           <button type="button" class="kit-link" id="reportBtn">開催レポートを作成 →</button>
+          <a class="kit-link" id="adminLink" href="admin.html" target="_blank" rel="noopener" style="display:none">セミナーの管理 →</a>
         </div>
       </div>
     </div>
@@ -605,8 +606,8 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.6";
-  var APP_DATE = "2026-12-01";
+  var APP_VERSION = "1.7";
+  var APP_DATE = "2026-12-02";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
 
@@ -2046,10 +2047,16 @@
 
   // ---------- サーバ版：取り上げ済み・事前質問の表示を、投影用PCと司会者の端末などで共有する ----------
   // 数秒おきにサーバへ問い合わせ、ほかの端末での変更を反映する。変更はすぐサーバへ送る。
+  // サーバ版で複数のセミナーを扱うときは、URLの ?s=識別名 でセミナーを選ぶ（api に同じ ?s= を付けて問い合わせる）
+  var seminarParam = (function(){
+    var m = /[?&]s=([^&#]*)/.exec(location.search);
+    try { return m ? decodeURIComponent(m[1].replace(/\+/g, " ")).trim() : ""; } catch (e){ return ""; }
+  })();
+  function apiUrl(path){ return seminarParam ? path + "?s=" + encodeURIComponent(seminarParam) : path; }
   function postSharedState(body){
     if (!state.server) return;
     state.localEditAt = Date.now();
-    fetch("api/state.php", { method: "POST", cache: "no-store",
+    fetch(apiUrl("api/state.php"), { method: "POST", cache: "no-store",
       headers: { "Content-Type": "application/json", "X-Koemiru": "1" }, body: JSON.stringify(body) })
       .then(function(res){ if (!res.ok) throw new Error("HTTP " + res.status); })
       .catch(function(err){ showStatus("取り上げ済みなどの保存に失敗しました（" + err.message + "）。ネット接続を確認してください。", "error"); });
@@ -2057,7 +2064,7 @@
   function fetchSharedState(){
     if (!state.server || state.closed) return;
     var startedAt = Date.now();
-    fetch("api/state.php", { cache: "no-store" })
+    fetch(apiUrl("api/state.php"), { cache: "no-store" })
       .then(function(res){ if (!res.ok) throw new Error("HTTP " + res.status); return res.json(); })
       .then(function(s){
         if (startedAt < state.localEditAt) return;   // 問い合わせ中にこの端末で変更した：古い状態で上書きしない
@@ -2179,18 +2186,28 @@
 
     // サーバ版（api/config.php が設定を返す）なら、それを使う。GitHub Pages などでは config.json を読む
     function loadServerConfig(){
-      return fetch("api/config.php", { cache: "no-store" })
+      return fetch(apiUrl("api/config.php"), { cache: "no-store" })
         .then(function(res){
           var ct = res.headers.get("Content-Type") || "";
-          if (!res.ok || ct.indexOf("json") === -1) return null;   // PHP が動かない場所では、ファイルの中身がそのまま返る
-          return res.json();
+          if (ct.indexOf("json") === -1) return null;   // PHP が動かない場所では、ファイルの中身がそのまま返る
+          return res.json().then(function(j){
+            // セミナーが見つからない・指定が無いなど：サーバ版として、理由を画面に出す
+            if (!res.ok){ return (j && j.server === true && j.error) ? { server: true, serverError: String(j.error) } : null; }
+            return j;
+          });
         })
         .then(function(cfg){
           if (!cfg || cfg.server !== true) return null;
           state.server = true;
+          if (cfg.serverError) return cfg;
+          if (cfg.seminar){
+            // フォーム素材づくりも同じセミナーで開く。管理画面への入口を出す
+            document.getElementById("kitLink").href = "form-kit.html?s=" + encodeURIComponent(cfg.seminar);
+          }
+          document.getElementById("adminLink").style.display = "";
           cfg.csvUrl = cfg.dataUrl || "api/questions.php";
           // 取り上げ済み・事前質問の状態を、表示の前に一度取ってくる
-          return fetch("api/state.php", { cache: "no-store" })
+          return fetch(apiUrl("api/state.php"), { cache: "no-store" })
             .then(function(res){ return res.ok ? res.json() : null; })
             .catch(function(){ return null; })
             .then(function(s){ cfg.sharedState = s; if (s && typeof s.showPre === "boolean") cfg.sharedShowPre = s.showPre; return cfg; });
@@ -2211,6 +2228,10 @@
     .catch(function(){ return null; });
     })
     .then(function(cfg){
+      if (cfg && cfg.serverError){
+        showClosed({ title: "セミナーを表示できません", text: cfg.serverError });
+        return;
+      }
       if (cfg){
         watchAvailability(cfg);
         var closedMsg = availabilityMessage(cfg, new Date());

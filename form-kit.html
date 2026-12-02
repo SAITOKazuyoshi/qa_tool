@@ -84,13 +84,14 @@
 </head>
 <body>
 <div class="wrap">
-  <p class="back"><a href="./">← コエミルに戻る</a><a href="manual.html" target="_blank" rel="noopener">投影モードの操作マニュアル →</a></p>
+  <p class="back"><a href="./" id="backLink">← コエミルに戻る</a><a href="manual.html" target="_blank" rel="noopener">投影モードの操作マニュアル →</a></p>
   <h1>Googleフォームの素材づくり</h1>
   <p class="lead">質問受付用Googleフォームのヘッダー画像、会場・Zoomで見せるQRコード案内、紙で書いてもらう質問用紙を作ります。講演が変わったら、ここで作り直してください。</p>
 
   <section>
     <h2>1. 講演の情報</h2>
-    <p class="note">config.json の内容（講演タイトル・講師・フォームのURL）が最初から入っています。ここで変えても config.json は変わりません。</p>
+    <p class="warn" id="seminarWarn"></p>
+    <p class="note">設定（config.json、サーバ版では管理画面で登録したセミナー）の講演タイトル・講師・フォームのURLが最初から入っています。ここで変えても設定は変わりません。</p>
     <label for="title">講演タイトル（セミナー名）</label>
     <input type="text" id="title">
     <label for="speaker">講師</label>
@@ -375,8 +376,24 @@
   var fontsReady = (document.fonts && document.fonts.load)
     ? Promise.all(["900 64px", "700 30px", "500 36px"].map(function(f){ return document.fonts.load(f + " 'Zen Kaku Gothic New'", "質問"); })).catch(function(){})
     : Promise.resolve();
-  var cfgReady = fetch("config.json", { cache: "no-store" })
-    .then(function(r){ return r.ok ? r.json() : null; })
+  // サーバ版は api/config.php（?s=識別名 でセミナーを選ぶ）、GitHub Pages などでは config.json を読む
+  var sm = /[?&]s=([^&#]*)/.exec(location.search), seminar = "";
+  try { seminar = sm ? decodeURIComponent(sm[1]).trim() : ""; } catch (e){}
+  if (seminar) document.getElementById("backLink").href = "./?s=" + encodeURIComponent(seminar);
+  var cfgReady = fetch("api/config.php" + (seminar ? "?s=" + encodeURIComponent(seminar) : ""), { cache: "no-store" })
+    .then(function(r){
+      if ((r.headers.get("Content-Type") || "").indexOf("json") === -1) return null;
+      return r.json().then(function(j){
+        if (!j || j.server !== true) return null;
+        if (!r.ok){ document.getElementById("seminarWarn").textContent = j.error || "セミナーの設定を読み込めませんでした。"; return {}; }
+        return j;
+      });
+    })
+    .catch(function(){ return null; })
+    .then(function(cfg){
+      if (cfg) return cfg;   // サーバ版（読めなかったときは空の設定で、手入力できるようにする）
+      return fetch("config.json", { cache: "no-store" }).then(function(r){ return r.ok ? r.json() : null; });
+    })
     .then(function(cfg){
       if (!cfg) return;
       if (typeof cfg.eventTitle === "string") els.title.value = cfg.eventTitle.trim();
