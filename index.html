@@ -423,6 +423,11 @@
   body.presentation #doneResetBtn{display:none !important;}
   .kw-single .done-badge{display:inline-block;font-size:.5em;font-weight:700;color:#fff;background:var(--ink-soft);
     padding:.2em .8em;border-radius:999px;margin:0 0 .8em .5em;}
+  .vote-badge{display:inline-block;font-size:.72em;font-weight:700;color:#fff;background:var(--coral);border-radius:999px;padding:.05em .6em;margin-right:.45em;vertical-align:.08em;white-space:nowrap;}
+  .kw-sortbtn{font-size:14px;padding:5px 12px;border-radius:20px;margin-left:12px;vertical-align:middle;}
+  body.presentation .kw-sortbtn{display:none;}
+  .rp-qt .v{white-space:nowrap;text-align:right;font-weight:700;}
+  .rp th.num{white-space:nowrap;}
   .kw-single .qname{font-size:.7em;font-weight:500;color:var(--ink-soft);margin-left:.3em;white-space:nowrap;}
 
   /* ---- 投影モードで質問がまだ無いとき：QRコード付きの案内を表示 ---- */
@@ -644,8 +649,8 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.12";
-  var APP_DATE = "2026-12-11";
+  var APP_VERSION = "1.13";
+  var APP_DATE = "2026-12-12";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
 
@@ -714,6 +719,15 @@
   }
 
   // ---------- CSV 読み込み ----------
+  // 「聞きたい」の列を除いた行の中身（新着の判定と、数だけの変化を見分けるのに使う）
+  function rowWithoutVotes(row){
+    if (!state.voteCol) return row;
+    var o = {}; Object.keys(row).forEach(function(k){ if (k !== state.voteCol) o[k] = row[k]; });
+    return o;
+  }
+  function rowsSignature(){ return JSON.stringify((state.rows || []).map(rowWithoutVotes)); }
+  function rowVotes(row){ var n = state.voteCol ? parseInt(row[state.voteCol], 10) : 0; return n > 0 ? n : 0; }
+
   function parseAndStore(csvText){
     var parsed = Papa.parse(csvText, { header:true, skipEmptyLines:true });
     // 回答が0件でも見出し行があれば読み込み成功とする（当日の開始直後は見出しだけのCSVになるため）
@@ -773,6 +787,7 @@
         state.lastCsvText = text;   // 自動更新で「前回から変化したか」を比べる基準にする
         state.lastCheckAt = new Date();
         parseAndStore(text);
+        state.rowsSig = rowsSignature();   // 自動更新で「聞きたい」の数だけが変わったかを見分ける基準
         updateRefreshStatus();
       })
       .catch(function(err){
@@ -842,8 +857,15 @@
         var before = state.questions.length;
         state.lastCsvText = text;
         if (!parseAndStore(text)) return;             // 読み取れないデータなら、表示は前回のまま
-        state.highlightNext = true;                   // 自動更新で増えた単語だけ演出する（最初の表示・辞書の切替では演出しない）
+        // 「聞きたい」の数だけが変わったとき：新着の演出をせず、ワードクラウドも（大きさに入れる設定でなければ）描き直さない
+        var sig = rowsSignature();
+        var voteOnly = !!state.voteCol && sig === state.rowsSig;
+        state.rowsSig = sig;
+        state.highlightNext = !voteOnly;              // 自動更新で増えた単語だけ演出する（最初の表示・辞書の切替では演出しない）
+        state.skipCloud = voteOnly && !state.voteInCloud;
         runAggregate();
+        state.skipCloud = false;
+        if (voteOnly){ showStatus("「聞きたい」の数が更新されました（合計 " + state.questions.length + " 件）", "ok"); return; }
         var added = state.questions.length - before;
         showStatus(
           (added > 0 ? "新しい質問が " + added + " 件追加されました" : "データが更新されました") +
@@ -1126,7 +1148,8 @@
       if (filterPre && (row[state.preCol] || "").toString().trim() === state.preValue){ hiddenPre++; return; }
       var cat = catCol ? (row[catCol] || "").toString().trim() : "";
       var who = nameCol ? (row[nameCol] || "").toString().trim() : "";
-      var rowKey = JSON.stringify(row);
+      var rowKey = JSON.stringify(rowWithoutVotes(row));
+      var votes = rowVotes(row);
       var isNew = highlight && !seenQuestions[rowKey];
       seenQuestions[rowKey] = true;
 
@@ -1134,12 +1157,13 @@
       var key = questionKey(q);
       if (byKey[key]){
         var first = byKey[key];
+        first.votes += votes;   // 同じ文の質問は「聞きたい」も合算する
         if (who && (first.name ? first.name.split("、") : []).indexOf(who) === -1){
           first.name = first.name ? first.name + "、" + who : who;
         }
         return;
       }
-      var item = { question: q, category: cat, name: who, key: key, order: questions.length };
+      var item = { question: q, category: cat, name: who, key: key, order: questions.length, votes: votes };
       byKey[key] = item;
       questions.push(item);
       var qIndex = questions.length - 1;
@@ -1165,6 +1189,13 @@
       });
     });
 
+    // 「聞きたい」を言葉の大きさに入れる設定：言葉ごとに（質問1件＝1＋その質問の「聞きたい」の数）で数え直す
+    if (state.voteCol && state.voteInCloud){
+      Object.keys(wordQuestions).forEach(function(w){
+        freq[w] = wordQuestions[w].reduce(function(sum, i){ return sum + 1 + (questions[i].votes || 0); }, 0);
+      });
+    }
+
     // カテゴリごとの色を、件数順に一度だけ確定させる（キーワード側と表示を揃えるため）
     var palette = ["#2f9e64","#f2a93b","#ef6a52","#7b6ef6","#2fa8c9","#d6486b","#1f7a4d"];
     var catRank = Object.keys(catCount).sort(function(a,b){ return catCount[b]-catCount[a]; });
@@ -1188,7 +1219,7 @@
     state.categoryColorMap = categoryColorMap;
     state.aggregated = true;
 
-    renderWordCloud(freq);
+    if (!state.skipCloud) renderWordCloud(freq);
     renderCategoryList(catCount);
     renderQuestionList(null);
     // 自動更新で再集計されたときも、開いているポップアップは最新の質問に更新する
@@ -1497,11 +1528,14 @@
     var all = questionsForWord(word);
     if (!all.length){ closeKeywordPopup(); return; }
     state.popupWord = word;
-    // 並び順：まだ取り上げていない質問を新しい順に、取り上げ済みはその下（隠す設定なら出さない）
+    // 並び順：まだ取り上げていない質問を新しい順（「聞きたい」を使うときは多い順）に、取り上げ済みはその下（隠す設定なら出さない）
     var doneCount = all.filter(isDone).length;
+    var byVotes = votesSort();
     var items = all.slice().sort(function(a, b){
       var da = isDone(a) ? 1 : 0, db = isDone(b) ? 1 : 0;
-      return da !== db ? da - db : b.order - a.order;
+      if (da !== db) return da - db;
+      if (byVotes && (b.votes || 0) !== (a.votes || 0)) return (b.votes || 0) - (a.votes || 0);
+      return b.order - a.order;
     });
     // 隠す設定でも、1件表示中の質問は（自動更新で作り直したときに表示を続けるため）残す
     if (state.hideDone) items = items.filter(function(q){ return !isDone(q) || q.question === state.popupSingle; });
@@ -1511,7 +1545,10 @@
     els.kwCard.style.setProperty("--kw-color", color);
     els.kwTitle.innerHTML = '「<span class="kw-word">' + escapeHtml(word) + '</span>」を含む質問' +
                             '<span class="kw-count">' + all.length + '件' +
-                            (doneCount ? '（取り上げ済み ' + doneCount + '件）' : '') + '</span>';
+                            (doneCount ? '（取り上げ済み ' + doneCount + '件）' : '') + '</span>' +
+                            (state.voteCol ? '<button type="button" class="ghost kw-sortbtn" id="kwSort">' + (byVotes ? '新しい順にする' : '「聞きたい」順にする') + '</button>' : '');
+    var sortBtn = document.getElementById("kwSort");
+    if (sortBtn) sortBtn.addEventListener("click", function(e){ e.stopPropagation(); state.voteSortOff = !state.voteSortOff; openKeywordPopup(word); });
 
     var w = escapeHtml(word);
     els.kwBody.classList.remove("kw-single");
@@ -1520,7 +1557,7 @@
       var meta = q.category ? '<div class="qmeta">' + escapeHtml(q.category) + '</div>' : "";
       var d = isDone(q);
       return '<div class="kw-item' + (d ? ' kw-done' : '') + '" data-idx="' + i + '">' + meta +
-             (d ? '<span class="done-mark">✓</span>' : '') + text + '</div>';
+             (d ? '<span class="done-mark">✓</span>' : '') + voteBadge(q) + text + '</div>';
     }).join("") || '<div class="kw-alldone">この言葉を含む質問は、すべて取り上げ済みです。</div>';
     state.popupItems = items;
 
@@ -1563,6 +1600,12 @@
     }
   }
 
+  // 「聞きたい」の数の札（0のときは出さない）と、並び順（投影モードでは常に多い順）
+  function voteBadge(q){ return (state.voteCol && q.votes) ? '<span class="vote-badge">聞きたい ' + q.votes + '</span>' : ''; }
+  function votesSort(){
+    if (!state.voteCol) return false;
+    return document.body.classList.contains("presentation") || !state.voteSortOff;
+  }
   // 一覧の質問をクリックしたとき：その質問だけを大きく表示する（質問者が入力されていれば（）内に表示）
   function showSingleQuestion(i){
     var q = state.popupItems && state.popupItems[i];
@@ -1578,7 +1621,7 @@
     var html = (q.category ? '<div class="qcat">' + escapeHtml(q.category) + '</div>' : "") +
                (d ? '<span class="done-badge">✓ 取り上げ済み</span>' : "") +
                ((q.category || d) ? '<br>' : "") +
-               markWord(q.question, state.popupWord) +
+               voteBadge(q) + markWord(q.question, state.popupWord) +
                (q.name ? '<span class="qname">（' + escapeHtml(q.name) + '）</span>' : "");
     els.kwBody.style.columnCount = "";
     els.kwCard.style.width = "min(1500px,94vw)";
@@ -1703,6 +1746,7 @@
       }
     }
     els.filterTag.textContent = tag;
+    if (state.voteCol) items = items.slice().sort(function(a, b){ return (b.votes || 0) - (a.votes || 0) || a.order - b.order; });
     els.qListBody.innerHTML = "";
     if (!items.length){
       els.qListBody.innerHTML = '<div class="empty-note">該当する質問がありません。</div>';
@@ -1714,7 +1758,7 @@
       div.className = "qitem" + (d ? " q-done" : "");
       var meta = q.category ? escapeHtml(q.category) : "";
       div.innerHTML = (meta ? '<div class="qmeta">' + meta + '</div>' : "") +
-                      (d ? '<span class="done-mark">✓</span>' : '') + escapeHtml(q.question);
+                      (d ? '<span class="done-mark">✓</span>' : '') + voteBadge(q) + escapeHtml(q.question);
       els.qListBody.appendChild(div);
     });
   }
@@ -1758,6 +1802,7 @@
         cat: catCol ? (row[catCol] || "").toString().trim() : "",
         who: nameCol ? (row[nameCol] || "").toString().trim() : "",
         method: methodCol ? (row[methodCol] || "").toString().trim() : "",
+        votes: rowVotes(row),
         time: timeCol ? (row[timeCol] || "").toString().trim() : ""
       };
       all.push(item);
@@ -1806,7 +1851,8 @@
     // 質問一覧（表）：カテゴリごと（件数の多い順）、カテゴリ内は届いた順
     var byCat = Object.create(null);
     all.forEach(function(it){ (byCat[it.cat || "（未分類）"] = byCat[it.cat || "（未分類）"] || []).push(it); });
-    var cols = 2 + (methodCol ? 1 : 0);
+    var vc = !!state.voteCol;
+    var cols = 2 + (methodCol ? 1 : 0) + (vc ? 1 : 0);
     var rowsHtml = cats.map(function(c){
       return '<tr class="cat"><td colspan="' + cols + '"><i style="background:' + (colorMap[c[0]] || "#9aa39a") + '"></i>' +
              escapeHtml(c[0]) + '（' + c[1] + '件）</td></tr>' +
@@ -1814,11 +1860,17 @@
           return '<tr><td class="t">' + shortTime(it) + '</td>' +
                  (methodCol ? '<td class="m">' + escapeHtml(it.method) + '</td>' : '') +
                  '<td>' + escapeHtml(it.q) +
-                 (it.who ? '<span class="who">（' + escapeHtml(it.who) + '）</span>' : '') + '</td></tr>';
+                 (it.who ? '<span class="who">（' + escapeHtml(it.who) + '）</span>' : '') + '</td>' +
+                 (vc ? '<td class="v">' + (it.votes || "") + '</td>' : '') + '</tr>';
         }).join("");
     }).join("");
     var listHtml = '<table class="rp-qt"><thead><tr><th>時刻</th>' + (methodCol ? '<th>参加方法</th>' : '') +
-                   '<th>質問（質問者）</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+                   '<th>質問（質問者）</th>' + (vc ? '<th class="v">聞きたい</th>' : '') + '</tr></thead><tbody>' + rowsHtml + '</tbody></table>';
+    // 「聞きたい」の多かった質問（上位10。1票以上）
+    var voteTop = vc ? all.filter(function(it){ return it.votes > 0; }).sort(function(a, b){ return b.votes - a.votes; }).slice(0, 10) : [];
+    var voteTotal = all.reduce(function(s, it){ return s + (it.votes || 0); }, 0);
+    var voteHtml = voteTop.length ? '<h2>「聞きたい」の多かった質問（上位' + voteTop.length + '）</h2><table><tr><th>質問</th><th class="num">聞きたい</th></tr>' +
+      voteTop.map(function(it, i){ return '<tr><td>' + (i + 1) + '. ' + escapeHtml(it.q) + '</td><td class="num">' + it.votes + '</td></tr>'; }).join("") + '</table>' : '';
 
     var dateText = dateList.length === 1 ? "開催日：" + dateList[0] + "　" : "";
     els.reportView.innerHTML =
@@ -1836,6 +1888,7 @@
         '<div class="rp-tiles">' +
           '<div class="rp-tile main"><b>' + all.length + '</b><span>質問の総数</span></div>' +
           methods.map(function(m){ return '<div class="rp-tile"><b>' + m[1] + '</b><span>' + escapeHtml(m[0]) + '</span></div>'; }).join("") +
+          (vc ? '<div class="rp-tile"><b>' + voteTotal + '</b><span>「聞きたい」の合計</span></div>' : '') +
         '</div>' +
         (hiddenNote ? '<p class="rp-note">' + hiddenNote + '</p>' : "") +
         (allWords.length ? '<h2>ワードクラウド</h2><div class="rp-cloud-box" id="rpCloudBox"><span class="rp-wait">作成中…</span></div>' : "") +
@@ -1843,7 +1896,7 @@
           '<div><h2>よく出た言葉（上位' + words.length + '）</h2>' + table(words, "言葉", false) + '</div>' +
           '<div><h2>カテゴリ別の件数</h2>' + table(cats, "カテゴリ", true) + '</div>' +
         '</div>' +
-        '<div class="rp-list"><h2>質問一覧（' + all.length + '件）</h2>' + listHtml + '</div>' +
+        '<div class="rp-list">' + voteHtml + '<h2>質問一覧（' + all.length + '件）</h2>' + listHtml + '</div>' +
         (state.surveyUrl ? '<div class="rp-survey" id="rpSurvey"><h2>アンケート結果</h2><p class="rp-note">読み込んでいます…</p></div>' : '') +
       '</div>';
     document.body.classList.add("reporting");
@@ -2236,6 +2289,9 @@
     if (cfg && typeof cfg.eventTitle === "string" && cfg.eventTitle.trim()){ document.title = cfg.eventTitle.trim() + "｜コエミル"; }
     loadDone();   // 取り上げ済みの記録は講演タイトルごとに保存する
     if (cfg){ setEventInfo(cfg.eventTitle, cfg.speaker); setGuideQr(cfg.formUrl); setupPreQuestions(cfg);
+      // サーバ版の「聞きたい」投票：質問データの列名と、ワードクラウドの大きさに入れるか
+      state.voteCol = (typeof cfg.voteColumn === "string" && cfg.voteColumn.trim()) ? cfg.voteColumn.trim() : "";
+      state.voteInCloud = cfg.voteInCloud === true;
               if (typeof cfg.nameColumn === "string") state.nameColumn = cfg.nameColumn.trim();
               state.hideDone = (cfg.hideDoneQuestions === true || cfg.hideDoneQuestions === "true");
               state.excludeDone = (cfg.excludeDoneFromCloud === true || cfg.excludeDoneFromCloud === "true");
