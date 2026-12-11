@@ -126,7 +126,7 @@
       <option value="2">A4に2枚分（切り取り線で半分に切って使う）</option>
       <option value="1">A4に1枚分（記入欄が広い）</option>
     </select>
-    <label for="paperCats">カテゴリの選択肢（「、」区切り。フォームの「カテゴリ」と同じにする。空欄にするとチェック欄を出さない）</label>
+    <label for="paperCats">カテゴリの選択肢（「、」区切り。フォームの「カテゴリ」と同じにする。空欄にするとチェック欄を出さない。設定の categories〔サーバ版では管理画面の質問フォームのカテゴリ〕があれば最初から入ります）</label>
     <input type="text" id="paperCats" value="地方空港・釧路、経営・民営化、駐車場・アクセス、貨物・物流、国際線・路線誘致、災害・運航対応、観光・地域連携、人材・その他">
     <label for="paperNote">用紙の下に入れる案内文</label>
     <input type="text" id="paperNote" value="ご記入後、会場スタッフにお渡しください。">
@@ -400,6 +400,9 @@
       if (typeof cfg.speaker === "string") els.speaker.value = cfg.speaker.trim();
       // サーバ版でコエミルの質問フォームを使うセミナーは、そのフォーム（ask.html）の URL を QR にする
       if (typeof cfg.askUrl === "string" && cfg.askUrl) cfg.formUrl = new URL(cfg.askUrl, location.href).href;
+      // 紙の質問用紙のカテゴリ：設定に categories（サーバ版では質問フォームのカテゴリ）があれば、それを使う。
+      // 空の配列なら、フォームでカテゴリを聞かないので用紙にもチェック欄を出さない
+      if (Array.isArray(cfg.categories)) els.paperCats.value = cfg.categories.map(function(c){ return String(c).trim(); }).filter(Boolean).join("、");
       // config.json に formUrl があればそれを優先する（無ければ、このブラウザで前回入れたURLのまま）
       if (typeof cfg.formUrl === "string" && cfg.formUrl.trim()) els.formUrl.value = cfg.formUrl.trim();
     })
