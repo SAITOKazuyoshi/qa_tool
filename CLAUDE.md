@@ -33,6 +33,7 @@
 - サーバ版は複数セミナーに対応（Ver. 1.7）。画面は URL の `?s=識別名` を `apiUrl()` で api に付けて問い合わせる。`api/config.php` が 404 で `{server:true,error}` を返したら（セミナー未指定・見つからない）`serverError` として閉じた表示に理由を出す。サーバ版では「フォーム素材づくり」のリンクに `?s=` を付け、「セミナーの管理 →」（`#adminLink`、admin.html はサーバ版だけ）を出す。form-kit.html も `api/config.php?s=` を先に読み、使えなければ config.json。GitHub Pages では `?s=` は無視される。
 
 - サーバ版の終了後アンケート（Ver. 1.9）：`api/config.php` が `surveyUrl` を返したときだけ、mode-bar に `#surveyBtn`（`setupSurvey`、`body.show-survey` で `#surveyGuide` のQRを出す）を出し、開催レポートの最後に `loadReportSurvey`（`api/survey-results.php`）で「アンケート結果」を載せる（印刷ボタンはワードクラウドとアンケートの両方を待つ）。記名式（Ver. 1.10）のときは自由記述に（所属　お名前）を付ける。survey.html・api/survey*.php はサーバ版リポジトリだけにある。GitHub Pages では何も出ない。
+- サーバ版の自前の質問フォーム（Ver. 1.11）：`api/config.php` が `askUrl` を返したら（Googleフォームを使わないセミナー）、index.html の0件時QR と form-kit.html の QR はその URL（ask.html）を指す。質問データは `api/questions.php` が Google の公開CSVと同じ形で返すので、集計側は変えていない。ask.html はサーバ版リポジトリだけにある。
 
 ## 主な機能と実装の要点
 - **バージョン表示**: `index.html` 冒頭の `APP_VERSION` / `APP_DATE`。画面左上（`#appVer`）・フッター（`#footVer`）・開催レポートの作成日時の下に出る。`window.KOEMIRU_VERSION` でも確認可。**機能を変えたら番号を上げ、manual.html の「更新履歴」（#history）とリード文の対応版も合わせる。**

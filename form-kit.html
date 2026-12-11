@@ -96,7 +96,7 @@
     <input type="text" id="title">
     <label for="speaker">講師</label>
     <input type="text" id="speaker">
-    <label for="formUrl">GoogleフォームのURL（QRコード用。フォームの「送信」→リンクのアイコンで表示されるURL）</label>
+    <label for="formUrl">質問フォームのURL（QRコード用。Googleフォームなら「送信」→リンクのアイコンで表示されるURL。サーバ版でコエミルの質問フォームを使うときは自動で入ります）</label>
     <input type="url" id="formUrl" placeholder="https://forms.gle/...">
     <p class="warn" id="urlWarn"></p>
   </section>
@@ -398,6 +398,8 @@
       if (!cfg) return;
       if (typeof cfg.eventTitle === "string") els.title.value = cfg.eventTitle.trim();
       if (typeof cfg.speaker === "string") els.speaker.value = cfg.speaker.trim();
+      // サーバ版でコエミルの質問フォームを使うセミナーは、そのフォーム（ask.html）の URL を QR にする
+      if (typeof cfg.askUrl === "string" && cfg.askUrl) cfg.formUrl = new URL(cfg.askUrl, location.href).href;
       // config.json に formUrl があればそれを優先する（無ければ、このブラウザで前回入れたURLのまま）
       if (typeof cfg.formUrl === "string" && cfg.formUrl.trim()) els.formUrl.value = cfg.formUrl.trim();
     })
