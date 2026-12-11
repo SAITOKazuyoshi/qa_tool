@@ -32,6 +32,8 @@
 - index.html は `api/config.php` が JSON を返せばサーバ版（`state.server = true`）、返さなければ従来の `config.json`。サーバ版では取り上げ済み・事前質問の表示を `api/state.php` で共有（3秒ごとに `fetchSharedState`、変更は `postSharedState`、`X-Koemiru: 1` ヘッダー、`localEditAt` で古い応答を捨てる）。localStorage は使わない。
 - サーバ版は複数セミナーに対応（Ver. 1.7）。画面は URL の `?s=識別名` を `apiUrl()` で api に付けて問い合わせる。`api/config.php` が 404 で `{server:true,error}` を返したら（セミナー未指定・見つからない）`serverError` として閉じた表示に理由を出す。サーバ版では「フォーム素材づくり」のリンクに `?s=` を付け、「セミナーの管理 →」（`#adminLink`、admin.html はサーバ版だけ）を出す。form-kit.html も `api/config.php?s=` を先に読み、使えなければ config.json。GitHub Pages では `?s=` は無視される。
 
+- サーバ版の終了後アンケート（Ver. 1.9）：`api/config.php` が `surveyUrl` を返したときだけ、mode-bar に `#surveyBtn`（`setupSurvey`、`body.show-survey` で `#surveyGuide` のQRを出す）を出し、開催レポートの最後に `loadReportSurvey`（`api/survey-results.php`）で「アンケート結果」を載せる（印刷ボタンはワードクラウドとアンケートの両方を待つ）。survey.html・api/survey*.php はサーバ版リポジトリだけにある。GitHub Pages では何も出ない。
+
 ## 主な機能と実装の要点
 - **バージョン表示**: `index.html` 冒頭の `APP_VERSION` / `APP_DATE`。画面左上（`#appVer`）・フッター（`#footVer`）・開催レポートの作成日時の下に出る。`window.KOEMIRU_VERSION` でも確認可。**機能を変えたら番号を上げ、manual.html の「更新履歴」（#history）とリード文の対応版も合わせる。**
 - **自動更新**: `refreshIfChanged` がCSV本文を前回と比較し、変化があったときだけ再集計・再描画する。列の選択は保持する。

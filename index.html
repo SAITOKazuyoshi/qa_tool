@@ -306,6 +306,15 @@
   .rp-qt tr.cat td{font-weight:700;font-size:13.5px;padding-top:12px;border-bottom:2px solid var(--line);break-after:avoid;}
   .rp-qt tr.cat i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
   .rp-qt .who{color:var(--ink-soft);font-size:.92em;}
+  /* アンケート結果（サーバ版でアンケートを使ったとき） */
+  .rp-survey{margin-top:28px;}
+  .rp-sv-q{break-inside:avoid;margin:14px 0 4px;}
+  .rp-sv-q h3{font-size:13.5px;margin:0 0 4px;}
+  .rp-sv-q h3 span{font-weight:500;color:var(--ink-soft);font-size:12px;margin-left:.5em;}
+  .rp-sv-avg{font-size:12.5px;margin:0 0 4px;}
+  .rp-sv-avg b{font-size:18px;color:var(--green-deep);margin-right:.15em;}
+  .rp-sv-texts{margin:0;padding-left:1.3em;font-size:12.5px;line-height:1.55;}
+  .rp-sv-texts li{margin:2px 0;white-space:pre-wrap;break-inside:avoid;}
   /* 余白は各ページの中身（.rp の内側の余白を各ページにくり返す）で取る。
      Chrome の印刷画面で「余白：なし」が選ばれていても、詰まって見えないようにするため。
      下の 10mm はページ番号用（「余白：なし」のときはページ番号だけ出ない） */
@@ -320,6 +329,8 @@
     .rp h2{break-after:avoid;}
     .rp-list{break-before:page;}   /* 質問一覧は2ページ目から */
     .rp-list h2{margin-top:0;}
+    .rp-survey{break-before:page;margin-top:0;}   /* アンケート結果は質問一覧のあとの新しいページから */
+    .rp-survey > h2{margin-top:0;}
     /* 1ページ目に件数・ワードクラウド・2つの表が収まるよう、余白を詰める */
     .rp h2{margin:14px 0 6px;font-size:14px;}
     .rp-tiles{margin-top:12px;}
@@ -428,6 +439,17 @@
   .eg-qr svg{display:block;width:min(34vw,58vh);height:min(34vw,58vh);}
   .eg-qr:empty{display:none;}
 
+  /* ---- 終了後アンケートのQR案内（サーバ版でアンケートを使うセミナーだけ。ボタンで出し入れする）---- */
+  .survey-guide{display:none;}
+  body.show-survey .survey-guide{
+    display:flex;position:fixed;left:0;right:0;top:0;bottom:0;z-index:900;
+    align-items:center;justify-content:center;gap:6vw;padding:4vh 6vw;background:var(--paper);
+  }
+  body.presentation.show-survey .survey-guide{top:var(--pb-h);}
+  body.show-survey .empty-guide{display:none !important;}
+  body.reporting .survey-guide, body.closed .survey-guide{display:none !important;}
+  .mode-btn.survey-on{background:var(--green-deep);border-color:var(--green-deep);color:#fff;}
+
   /* ---- 公開期間外（config.json の enabled / availableFrom / availableUntil）---- */
   .closed-notice{display:none;}
   body.closed .closed-notice{
@@ -444,6 +466,7 @@
 <div class="mode-bar">
   <button id="doneResetBtn" class="ghost mode-btn" type="button" style="display:none;">取り上げ済みを解除</button>
   <button id="preToggleBtn" class="ghost mode-btn" type="button" style="display:none;">事前質問：非表示中</button>
+  <button id="surveyBtn" class="ghost mode-btn" type="button" style="display:none;">アンケートのQRを表示</button>
   <button id="presentModeBtn" class="ghost mode-btn" type="button">投影モードで表示</button>
 </div>
 <div class="wrap">
@@ -576,6 +599,21 @@
   <div class="eg-qr" id="egQr"></div>
 </div>
 
+<div class="survey-guide" id="surveyGuide">
+  <div class="eg-text">
+    <div class="eg-label">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <circle cx="32" cy="32" r="28" fill="#ffffff" stroke="#1f7a4d" stroke-width="4"/>
+        <circle cx="22" cy="26" r="8" fill="#2f9e64"/><circle cx="40" cy="20" r="10" fill="#f2a93b"/>
+        <circle cx="46" cy="38" r="7" fill="#ef6a52"/><circle cx="24" cy="42" r="6" fill="#7b6ef6"/>
+      </svg>ご参加ありがとうございました
+    </div>
+    <div class="eg-main">アンケートに<br>ご協力<br>ください</div>
+    <div class="eg-steps">① カメラでQRコードを読み取る<br>② 質問に答えて送信（1〜2分）</div>
+  </div>
+  <div class="eg-qr" id="surveyQr"></div>
+</div>
+
 <div class="closed-notice" id="closedNotice">
   <div>
     <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -605,7 +643,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.8";
+  var APP_VERSION = "1.9";
   var APP_DATE = "2026-12-11";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
@@ -1805,12 +1843,16 @@
           '<div><h2>カテゴリ別の件数</h2>' + table(cats, "カテゴリ", true) + '</div>' +
         '</div>' +
         '<div class="rp-list"><h2>質問一覧（' + all.length + '件）</h2>' + listHtml + '</div>' +
+        (state.surveyUrl ? '<div class="rp-survey" id="rpSurvey"><h2>アンケート結果</h2><p class="rp-note">読み込んでいます…</p></div>' : '') +
       '</div>';
     document.body.classList.add("reporting");
     window.scrollTo(0, 0);
 
     var printBtn = document.getElementById("rpPrint");
-    function enablePrint(){ printBtn.disabled = false; printBtn.textContent = "印刷・PDFに保存"; }
+    // ワードクラウドとアンケート結果の両方が出来上がってから印刷できるようにする
+    var pending = 1 + (state.surveyUrl ? 1 : 0);
+    function enablePrint(){ if (--pending > 0) return; printBtn.disabled = false; printBtn.textContent = "印刷・PDFに保存"; }
+    if (state.surveyUrl) loadReportSurvey(enablePrint);
     if (allWords.length){
       renderReportCloud(allWords, wordCat, colorMap, function(url){
         var box = document.getElementById("rpCloudBox");
@@ -1831,6 +1873,47 @@
       document.body.classList.remove("reporting");
       els.reportView.innerHTML = "";
     });
+  }
+
+  // サーバ版：終了後アンケートの集計をレポートの最後に載せる（回答が無ければ章ごと出さない）
+  function loadReportSurvey(done){
+    fetch(apiUrl("api/survey-results.php"), { cache: "no-store" })
+      .then(function(res){ return res.ok ? res.json() : null; })
+      .catch(function(){ return null; })
+      .then(function(j){
+        var box = document.getElementById("rpSurvey");
+        if (box){
+          if (!j){ box.innerHTML = '<h2>アンケート結果</h2><p class="rp-note">アンケート結果を読み込めませんでした。</p>'; }
+          else if (!j.count){ box.parentNode.removeChild(box); }
+          else { box.innerHTML = reportSurveyHtml(j); }
+        }
+        done();
+      });
+  }
+  function reportSurveyHtml(j){
+    function bars(rows, total){
+      var max = 1;
+      rows.forEach(function(r){ if (r[1] > max) max = r[1]; });
+      return '<table><tr><th>回答</th><th class="num">件数</th><th class="num">割合</th><th class="barcell"></th></tr>' +
+        rows.map(function(r){
+          return '<tr><td>' + escapeHtml(r[0]) + '</td><td class="num">' + r[1] + '</td><td class="num">' +
+                 (total ? Math.round(r[1] / total * 100) : 0) + '%</td><td class="barcell"><div class="bar" style="width:' +
+                 Math.round(r[1] / max * 100) + '%"></div></td></tr>';
+        }).join("") + '</table>';
+    }
+    return '<h2>アンケート結果（回答 ' + j.count + '件）</h2>' + j.questions.map(function(q){
+      var h = '<h3>' + escapeHtml(q.label) + '<span>回答 ' + q.answered + '件</span></h3>', body = "";
+      if (q.type === "rating"){
+        body = (q.average !== null && q.average !== undefined ? '<p class="rp-sv-avg"><b>' + Number(q.average).toFixed(2) + '</b>／5（平均）</p>' : "") +
+               bars([5,4,3,2,1].map(function(n){ return [n + " " + ((q.labels || {})[n] || ""), (q.dist || {})[n] || 0]; }), q.answered);
+      } else if (q.type === "single" || q.type === "multi"){
+        body = bars((q.options || []).map(function(o){ return [o.label, o.count]; }), q.answered) +
+               (q.type === "multi" ? '<p class="rp-note">複数回答。割合は、この設問に答えた人に対する割合です。</p>' : "");
+      } else {
+        body = (q.texts && q.texts.length) ? '<ul class="rp-sv-texts">' + q.texts.map(function(t){ return '<li>' + escapeHtml(t) + '</li>'; }).join("") + '</ul>' : '<p class="rp-note">回答なし</p>';
+      }
+      return '<div class="rp-sv-q">' + h + body + '</div>';
+    }).join("");
   }
 
   // レポート用のワードクラウド：A4の横幅に合う横長（2:1）で、印刷しても粗くならない大きさで描く
@@ -1869,6 +1952,25 @@
         });
       } catch (e){ finish(); }
       setTimeout(finish, 20000);   // 万一描き終わりの合図が来なくても、印刷できるようにする
+    });
+  }
+
+  // ---------- 終了後アンケートのQR案内（サーバ版でアンケートを使うセミナーだけ）----------
+  function setupSurvey(url){
+    state.surveyUrl = url;
+    var abs = new URL(url, location.href).href;
+    var box = document.getElementById("surveyQr");
+    try {
+      var qr = qrcode(0, "M"); qr.addData(abs, "Byte"); qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    } catch (e){ box.innerHTML = ""; }
+    var btn = document.getElementById("surveyBtn");
+    btn.style.display = "";
+    btn.addEventListener("click", function(){
+      var on = !document.body.classList.contains("show-survey");
+      document.body.classList.toggle("show-survey", on);
+      btn.textContent = on ? "アンケートのQRを隠す" : "アンケートのQRを表示";
+      btn.classList.toggle("survey-on", on);
     });
   }
 
@@ -2199,6 +2301,7 @@
             document.getElementById("kitLink").href = "form-kit.html?s=" + encodeURIComponent(cfg.seminar);
           }
           document.getElementById("adminLink").style.display = "";
+          if (typeof cfg.surveyUrl === "string" && cfg.surveyUrl) setupSurvey(cfg.surveyUrl);
           cfg.csvUrl = cfg.dataUrl || "api/questions.php";
           // 取り上げ済み・事前質問の状態を、表示の前に一度取ってくる
           return fetch(apiUrl("api/state.php"), { cache: "no-store" })
