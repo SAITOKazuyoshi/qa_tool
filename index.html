@@ -306,7 +306,6 @@
   .rp-qt tr.cat td{font-weight:700;font-size:13.5px;padding-top:12px;border-bottom:2px solid var(--line);break-after:avoid;}
   .rp-qt tr.cat i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:6px;vertical-align:-1px;}
   .rp-qt .who{color:var(--ink-soft);font-size:.92em;}
-  .rp-done{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--green-deep);border-radius:999px;padding:0 .7em;margin-right:.4em;vertical-align:1px;line-height:1.6;}
   /* 余白は各ページの中身（.rp の内側の余白を各ページにくり返す）で取る。
      Chrome の印刷画面で「余白：なし」が選ばれていても、詰まって見えないようにするため。
      下の 10mm はページ番号用（「余白：なし」のときはページ番号だけ出ない） */
@@ -606,8 +605,8 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.7";
-  var APP_DATE = "2026-12-02";
+  var APP_VERSION = "1.8";
+  var APP_DATE = "2026-12-11";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
 
@@ -1722,7 +1721,6 @@
         method: methodCol ? (row[methodCol] || "").toString().trim() : "",
         time: timeCol ? (row[timeCol] || "").toString().trim() : ""
       };
-      item.done = !!state.done[questionKey(q)];
       all.push(item);
       var catName = item.cat || "（未分類）";
       catCount[catName] = (catCount[catName] || 0) + 1;
@@ -1762,9 +1760,6 @@
       return dateList.length > 1 ? it.pt.md + " " + it.pt.hm : it.pt.hm;
     }
 
-    var doneKeys = Object.create(null);
-    all.forEach(function(it){ if (it.done) doneKeys[questionKey(it.q)] = true; });
-    var doneTotal = Object.keys(doneKeys).length;
     var now = new Date();
     var title = (state.eventTitle || document.title.replace(/｜コエミル$/, "")).trim();
     var hiddenNote = (state.preCol && !state.showPre) ? "画面では事前質問を非表示にしていますが、このレポートには含めています。" : "";
@@ -1779,7 +1774,7 @@
         byCat[c[0]].map(function(it){
           return '<tr><td class="t">' + shortTime(it) + '</td>' +
                  (methodCol ? '<td class="m">' + escapeHtml(it.method) + '</td>' : '') +
-                 '<td>' + (it.done ? '<span class="rp-done">取り上げ済み</span>' : '') + escapeHtml(it.q) +
+                 '<td>' + escapeHtml(it.q) +
                  (it.who ? '<span class="who">（' + escapeHtml(it.who) + '）</span>' : '') + '</td></tr>';
         }).join("");
     }).join("");
@@ -1801,7 +1796,6 @@
         '</div>' +
         '<div class="rp-tiles">' +
           '<div class="rp-tile main"><b>' + all.length + '</b><span>質問の総数</span></div>' +
-          (doneTotal ? '<div class="rp-tile"><b>' + doneTotal + '</b><span>取り上げ済み</span></div>' : '') +
           methods.map(function(m){ return '<div class="rp-tile"><b>' + m[1] + '</b><span>' + escapeHtml(m[0]) + '</span></div>'; }).join("") +
         '</div>' +
         (hiddenNote ? '<p class="rp-note">' + hiddenNote + '</p>' : "") +
