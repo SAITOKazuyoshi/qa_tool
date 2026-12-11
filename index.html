@@ -315,6 +315,7 @@
   .rp-sv-avg b{font-size:18px;color:var(--green-deep);margin-right:.15em;}
   .rp-sv-texts{margin:0;padding-left:1.3em;font-size:12.5px;line-height:1.55;}
   .rp-sv-texts li{margin:2px 0;white-space:pre-wrap;break-inside:avoid;}
+  .rp-sv-texts .who{color:var(--ink-soft);font-size:.92em;margin-left:.3em;}
   /* 余白は各ページの中身（.rp の内側の余白を各ページにくり返す）で取る。
      Chrome の印刷画面で「余白：なし」が選ばれていても、詰まって見えないようにするため。
      下の 10mm はページ番号用（「余白：なし」のときはページ番号だけ出ない） */
@@ -643,7 +644,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.9";
+  var APP_VERSION = "1.10";
   var APP_DATE = "2026-12-11";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
@@ -1901,7 +1902,7 @@
                  Math.round(r[1] / max * 100) + '%"></div></td></tr>';
         }).join("") + '</table>';
     }
-    return '<h2>アンケート結果（回答 ' + j.count + '件）</h2>' + j.questions.map(function(q){
+    return '<h2>アンケート結果（' + (j.named ? '記名式・' : '') + '回答 ' + j.count + '件）</h2>' + j.questions.map(function(q){
       var h = '<h3>' + escapeHtml(q.label) + '<span>回答 ' + q.answered + '件</span></h3>', body = "";
       if (q.type === "rating"){
         body = (q.average !== null && q.average !== undefined ? '<p class="rp-sv-avg"><b>' + Number(q.average).toFixed(2) + '</b>／5（平均）</p>' : "") +
@@ -1910,7 +1911,11 @@
         body = bars((q.options || []).map(function(o){ return [o.label, o.count]; }), q.answered) +
                (q.type === "multi" ? '<p class="rp-note">複数回答。割合は、この設問に答えた人に対する割合です。</p>' : "");
       } else {
-        body = (q.texts && q.texts.length) ? '<ul class="rp-sv-texts">' + q.texts.map(function(t){ return '<li>' + escapeHtml(t) + '</li>'; }).join("") + '</ul>' : '<p class="rp-note">回答なし</p>';
+        // 記名式のときは、回答のあとに（所属　お名前）を付ける
+        body = (q.texts && q.texts.length) ? '<ul class="rp-sv-texts">' + q.texts.map(function(t, i){
+          var who = (q.who || [])[i];
+          return '<li>' + escapeHtml(t) + (who ? '<span class="who">（' + escapeHtml(who) + '）</span>' : '') + '</li>';
+        }).join("") + '</ul>' : '<p class="rp-note">回答なし</p>';
       }
       return '<div class="rp-sv-q">' + h + body + '</div>';
     }).join("");
