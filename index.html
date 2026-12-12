@@ -466,6 +466,27 @@
   body.reporting .survey-guide, body.closed .survey-guide{display:none !important;}
   .mode-btn.survey-on{background:var(--green-deep);border-color:var(--green-deep);color:#fff;}
 
+  /* ---- 質問の大映し（サーバ版。講師用カード cards.html や1件表示の「大きく映す」で、1件だけ大きく映す）---- */
+  .spot{position:fixed;left:0;right:0;top:0;bottom:0;z-index:950;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:5vh 7vw 9vh;background:var(--paper);opacity:0;visibility:hidden;transition:opacity .7s ease,visibility 0s linear .7s;}
+  body.spotlight .spot{opacity:1;visibility:visible;transition:opacity .7s ease;}
+  body.presentation .spot{top:var(--pb-h);}
+  body.reporting .spot, body.closed .spot{display:none !important;}
+  .spot-inner{width:100%;max-width:1700px;max-height:100%;display:flex;flex-direction:column;transition:opacity .35s ease;}
+  .spot-inner.swap{opacity:0;}
+  .spot-label{display:flex;align-items:center;gap:.6em;font-size:clamp(16px,1.9vw,40px);font-weight:700;color:var(--green-deep);margin-bottom:.8em;}
+  .spot-label i{display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--coral);animation:spotDot 1.6s ease-in-out infinite;}
+  @keyframes spotDot{0%,100%{opacity:1}50%{opacity:.35}}
+  .spot-cat[hidden]{display:none;}
+  .spot-cat{display:inline-block;font-size:.8em;font-weight:700;color:#fff;background:var(--green);border-radius:999px;padding:.1em .8em;margin-left:.4em;}
+  .spot-q{font-size:var(--spot-fs,48px);font-weight:900;line-height:1.45;color:var(--ink);white-space:pre-wrap;word-break:break-word;overflow:hidden;
+    border-left:.18em solid var(--gold);padding-left:.6em;}
+  .spot-who{font-size:clamp(16px,2vw,42px);color:var(--ink-soft);margin-top:.8em;text-align:right;}
+  .spot-close{position:absolute;left:18px;bottom:16px;font-size:14px;opacity:.55;}
+  .spot-close:hover{opacity:1;}
+  .kw-spotbtn{font-size:15px;padding:6px 16px;border-radius:20px;margin-left:10px;vertical-align:middle;}
+  body.presentation .kw-spotbtn{font-size:clamp(14px,1.2vw,22px);}
+
   /* ---- 公開期間外（config.json の enabled / availableFrom / availableUntil）---- */
   .closed-notice{display:none;}
   body.closed .closed-notice{
@@ -630,6 +651,15 @@
   <div class="eg-qr" id="surveyQr"></div>
 </div>
 
+<div class="spot" id="spot" aria-live="polite">
+  <div class="spot-inner" id="spotInner">
+    <div class="spot-label"><i></i>ただいまの質問<span class="spot-cat" id="spotCat" hidden></span></div>
+    <div class="spot-q" id="spotQ"></div>
+    <div class="spot-who" id="spotWho"></div>
+  </div>
+  <button type="button" class="ghost spot-close" id="spotClose">ワードクラウドに戻す</button>
+</div>
+
 <div class="closed-notice" id="closedNotice">
   <div>
     <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -659,7 +689,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.15";
+  var APP_VERSION = "1.16";
   var APP_DATE = "2026-12-12";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
@@ -1626,7 +1656,8 @@
     els.kwTitle.innerHTML = '<button type="button" class="ghost kw-back" id="kwBack">← 一覧に戻る</button>' +
                             '「<span class="kw-word">' + w + '</span>」を含む質問' +
                             '<button type="button" class="ghost kw-donebtn' + (d ? ' is-done' : '') + '" id="kwDone">' +
-                            (d ? '✓ 取り上げ済み（取り消す）' : '取り上げ済みにする') + '</button>';
+                            (d ? '✓ 取り上げ済み（取り消す）' : '取り上げ済みにする') + '</button>' +
+                            (state.server ? '<button type="button" class="kw-spotbtn" id="kwSpot">大きく映す</button>' : '');
     state.popupSingleIdx = i;
     var html = (q.category ? '<div class="qcat">' + escapeHtml(q.category) + '</div>' : "") +
                (d ? '<span class="done-badge">✓ 取り上げ済み</span>' : "") +
@@ -1682,6 +1713,15 @@
   els.kwCard.addEventListener("click", function(e){
     var back = e.target.closest && e.target.closest("#kwBack");
     if (back){ e.stopPropagation(); backToList(); return; }
+    var spotBtn = e.target.closest && e.target.closest("#kwSpot");
+    if (spotBtn){
+      e.stopPropagation();
+      var sq = state.popupItems && state.popupItems[state.popupSingleIdx];
+      if (!sq) return;
+      setSpotlight({ key: sq.key, body: sq.question, who: sq.name, category: sq.category });
+      closeKeywordPopup();
+      return;
+    }
     var doneBtn = e.target.closest && e.target.closest("#kwDone");
     if (doneBtn){
       e.stopPropagation();
@@ -1707,6 +1747,9 @@
   els.kwModal.addEventListener("click", closeKeywordPopup);
   els.kwClose.addEventListener("click", function(e){ e.stopPropagation(); closeKeywordPopup(); });
   document.addEventListener("keydown", function(e){
+    if (e.key === "Escape" && !els.kwModal.classList.contains("show") && document.body.classList.contains("spotlight")){
+      setSpotlight(null); return;   // 大映し中は Esc でワードクラウドに戻す
+    }
     if (e.key === "Escape" && els.kwModal.classList.contains("show")){
       if (state.popupSingle){ backToList(); } else { closeKeywordPopup(); }   // 1件表示中は一覧に戻る
     }
@@ -2241,6 +2284,7 @@
   }
   function applySharedState(s){
     if (!s || !Array.isArray(s.done)) return;
+    if (s.spotlight !== undefined) showSpotlight(s.spotlight);
     var next = Object.create(null);
     s.done.forEach(function(k){ next[k] = true; });
     var doneChanged = Object.keys(next).sort().join("\n") !== Object.keys(state.done).sort().join("\n");
@@ -2264,6 +2308,55 @@
       reaggregateIfDoneChanged();
     }
   }
+
+  // ---------- サーバ版：質問の大映し（講師用カード cards.html か、1件表示の「大きく映す」から）----------
+  // 共有状態の spotlight に入った質問を、ワードクラウドの上に重ねて大きく映す。「戻す」で消す。映した質問は取り上げ済みになる
+  var spotKey = "";   // 今映している質問の key
+  function showSpotlight(sp){
+    var id = sp && sp.key ? sp.key : "";
+    if (id === spotKey) return;
+    var wasOn = !!spotKey;
+    spotKey = id;
+    if (!id){ document.body.classList.remove("spotlight"); return; }
+    var inner = document.getElementById("spotInner");
+    var fill = function(){
+      document.getElementById("spotQ").textContent = sp.body || sp.key;
+      document.getElementById("spotWho").textContent = sp.who ? "（" + sp.who + "）" : "";
+      var cat = document.getElementById("spotCat");
+      cat.textContent = sp.category || ""; cat.hidden = !sp.category;
+      document.body.classList.add("spotlight");
+      fitSpotlight();
+      inner.classList.remove("swap");
+    };
+    // 別の質問に切り替えるときは、文字だけふわっと入れ替える
+    if (wasOn && document.body.classList.contains("spotlight")){ inner.classList.add("swap"); setTimeout(fill, 350); }
+    else fill();
+  }
+  // 文字サイズ：短い質問ほど大きく。はみ出すときは収まるまで小さくする
+  function fitSpotlight(){
+    var q = document.getElementById("spotQ"), len = q.textContent.length, vw = window.innerWidth / 100;
+    var fs = Math.round(vw * (len <= 25 ? 6 : len <= 50 ? 5 : len <= 90 ? 4.1 : len <= 150 ? 3.4 : 2.8));
+    var box = document.getElementById("spot"), inner = document.getElementById("spotInner");
+    q.style.setProperty("--spot-fs", fs + "px");
+    var guard = 0;
+    while (inner.scrollHeight > box.clientHeight * 0.86 && fs > 18 && guard++ < 80){
+      fs -= 2; q.style.setProperty("--spot-fs", fs + "px");
+    }
+  }
+  window.addEventListener("resize", function(){ if (spotKey) fitSpotlight(); });
+  // 大きく映す（sp = {key, body, who, category}）／ null で戻す
+  function setSpotlight(sp){
+    if (sp){
+      showSpotlight(sp);
+      if (!state.done[sp.key]){ state.done[sp.key] = true; updateDoneReset(); state.doneChanged = true; renderQuestionList(state.listFilter || null); }
+      postSharedState({ action: "spotlight", key: sp.key, body: sp.body, who: sp.who || "", category: sp.category || "" });
+    } else {
+      showSpotlight(null);
+      postSharedState({ action: "spotlight", key: "" });
+      reaggregateIfDoneChanged();
+    }
+  }
+  document.getElementById("spotClose").addEventListener("click", function(){ setSpotlight(null); });
 
   // ---------- 事前質問の表示切替（講演中は隠し、講師との対談で表示する）----------
   function preStoreKey(){ return "koemiru-showPre:" + (document.title || ""); }

@@ -35,6 +35,7 @@
 - サーバ版の終了後アンケート（Ver. 1.9）：`api/config.php` が `surveyUrl` を返したときだけ、mode-bar に `#surveyBtn`（`setupSurvey`、`body.show-survey` で `#surveyGuide` のQRを出す）を出し、開催レポートの最後に `loadReportSurvey`（`api/survey-results.php`）で「アンケート結果」を載せる（印刷ボタンはワードクラウドとアンケートの両方を待つ）。記名式（Ver. 1.10）のときは自由記述に（所属　お名前）を付ける。survey.html・api/survey*.php はサーバ版リポジトリだけにある。GitHub Pages では何も出ない。
 - サーバ版の自前の質問フォーム（Ver. 1.11）：`api/config.php` が `askUrl` を返したら（Googleフォームを使わないセミナー）、index.html の0件時QR と form-kit.html の QR はその URL（ask.html）を指す。質問データは `api/questions.php` が Google の公開CSVと同じ形で返すので、集計側は変えていない。ask.html はサーバ版リポジトリだけにある。
 - サーバ版の「聞きたい」投票（Ver. 1.13）：`api/config.php` が `voteColumn` を返したら、その列（質問ごとの数）を `rowVotes` で読み、単語クリックの一覧・下の一覧を多い順にし（`votesSort`、札は `voteBadge`）、数だけの変化（`rowsSignature` が同じ）では新着演出・ワードクラウドの描き直しをしない（`voteInCloud` のときは大きさに入れて描き直す）。開催レポートに合計・上位10・列を足す。GitHub Pages では `voteColumn` が無いので何も変わらない。
+- サーバ版の質問カード・大映し（Ver. 1.16）：`api/state.php` の共有状態に `spotlight`（{key,body,who,category,at}）がある間、index.html は `#spot`（`body.spotlight`、`showSpotlight`・`fitSpotlight`）でその質問を全面に重ねて映す（0.7秒のフェード、質問の切替は文字だけ入れ替え）。1件表示の `#kwSpot`（サーバ版だけ）で `setSpotlight` → POST `action:"spotlight"`（サーバ側で取り上げ済みにもする）。`#spotClose`（左下）か Esc（ポップアップが無いとき）で戻す。講師用の cards.html はサーバ版リポジトリだけ（パスワード付き）。
 
 ## 主な機能と実装の要点
 - **バージョン表示**: `index.html` 冒頭の `APP_VERSION` / `APP_DATE`。画面左上（`#appVer`）・フッター（`#footVer`）・開催レポートの作成日時の下に出る。`window.KOEMIRU_VERSION` でも確認可。**機能を変えたら番号を上げ、manual.html の「更新履歴」（#history）とリード文の対応版も合わせる。**
