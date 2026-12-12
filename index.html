@@ -319,14 +319,24 @@
   /* 余白は各ページの中身（.rp の内側の余白を各ページにくり返す）で取る。
      Chrome の印刷画面で「余白：なし」が選ばれていても、詰まって見えないようにするため。
      下の 10mm はページ番号用（「余白：なし」のときはページ番号だけ出ない） */
+  /* ページの組み方：レポート全体を1つの表にして、見出し（開催レポート〜緑の線）を thead に入れ、どのページの上にもくり返し出す。
+     上下のすき間も thead・tfoot の中の空き（.sp-top / .sp-bot）で取るので、印刷画面の余白が「なし」でも紙の端に詰まらない。 */
+  .rp-sheet{width:100%;border-collapse:collapse;}
+  .rp .rp-sheet > thead > tr > td, .rp .rp-sheet > tbody > tr > td, .rp .rp-sheet > tfoot > tr > td{padding:0;border:0;vertical-align:top;}
+  .rp-sheet .rp-head{margin-bottom:14px;}
+  .rp .sp-top,.rp .sp-bot{display:none;}
   @page{
     size:A4;margin:0 0 10mm;
-    @bottom-right{content:counter(page) " / " counter(pages);font-size:8pt;color:#8a8a8a;padding-right:12mm;}
+    @bottom-right{content:counter(page) " / " counter(pages) " ページ";font-size:8pt;color:#8a8a8a;padding-right:12mm;}
   }
   @media print{
     body.reporting{background:#fff;}
     .rp-tools{display:none;}
-    .rp{padding:12mm 12mm 6mm;max-width:none;-webkit-box-decoration-break:clone;box-decoration-break:clone;}
+    .rp{padding:0 12mm;max-width:none;}
+    .rp .sp-top{display:block;height:12mm;}
+    .rp .sp-bot{display:block;height:4mm;}
+    .rp-sheet > thead{display:table-header-group;}
+    .rp-sheet > tfoot{display:table-footer-group;}
     .rp h2{break-after:avoid;}
     .rp-list{break-before:page;}   /* 質問一覧は2ページ目から */
     .rp-list h2{margin-top:0;}
@@ -649,7 +659,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.14";
+  var APP_VERSION = "1.15";
   var APP_DATE = "2026-12-12";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
@@ -1878,13 +1888,15 @@
         '<div class="rp-tools">' +
           '<span class="rp-hint">PDFにするときは、印刷画面の送信先で「PDFに保存」を選びます。<br>「ヘッダーとフッター」のチェックを外すと、URLや日付が入りません。</span>' +
           '<button type="button" id="rpPrint" disabled>ワードクラウドを作成中…</button><button type="button" class="ghost" id="rpClose">閉じる</button></div>' +
+        '<table class="rp-sheet"><thead><tr><td><div class="sp-top"></div>' +   // 見出しは thead：印刷したときどのページの上にもくり返す
         '<div class="rp-head">' +
           '<div class="rp-top"><h1>開催レポート</h1><div class="rp-date">' + dateText +
             '作成：' + now.getFullYear() + '年' + (now.getMonth() + 1) + '月' + now.getDate() + '日 ' + hhmm(now) +
             '<br>コエミル Ver. ' + APP_VERSION + '</div></div>' +
           '<p class="rp-title">' + escapeHtml(title) + '</p>' +
           (state.speaker ? '<p class="rp-speaker">' + escapeHtml(state.speaker) + '</p>' : "") +
-        '</div>' +
+        '</div></td></tr></thead>' +
+        '<tfoot><tr><td><div class="sp-bot"></div></td></tr></tfoot><tbody><tr><td>' +
         '<div class="rp-tiles">' +
           '<div class="rp-tile main"><b>' + all.length + '</b><span>質問の総数</span></div>' +
           methods.map(function(m){ return '<div class="rp-tile"><b>' + m[1] + '</b><span>' + escapeHtml(m[0]) + '</span></div>'; }).join("") +
@@ -1898,6 +1910,7 @@
         '</div>' +
         '<div class="rp-list">' + voteHtml + '<h2>質問一覧（' + all.length + '件）</h2>' + listHtml + '</div>' +
         (state.surveyUrl ? '<div class="rp-survey" id="rpSurvey"><h2>アンケート結果</h2><p class="rp-note">読み込んでいます…</p></div>' : '') +
+        '</td></tr></tbody></table>' +
       '</div>';
     document.body.classList.add("reporting");
     window.scrollTo(0, 0);
