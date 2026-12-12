@@ -694,7 +694,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.17";
+  var APP_VERSION = "1.18";
   var APP_DATE = "2026-12-12";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
@@ -2427,6 +2427,8 @@
     if (cfg){ setEventInfo(cfg.eventTitle, cfg.speaker); setGuideQr(cfg.formUrl); setupPreQuestions(cfg);
       // サーバ版の「聞きたい」投票：質問データの列名と、ワードクラウドの大きさに入れるか
       state.voteCol = (typeof cfg.voteColumn === "string" && cfg.voteColumn.trim()) ? cfg.voteColumn.trim() : "";
+      // 0件時のQR案内にも、出てきた質問に「聞きたい」を押せることを書く
+      if (state.voteCol) document.getElementById("egSteps").innerHTML = "① カメラでQRコードを読み取る<br>② 質問を入力して送信<br>③ ほかの人の質問にも「聞きたい」を押せます";
       state.voteInCloud = cfg.voteInCloud === true;
               if (typeof cfg.nameColumn === "string") state.nameColumn = cfg.nameColumn.trim();
               state.hideDone = (cfg.hideDoneQuestions === true || cfg.hideDoneQuestions === "true");

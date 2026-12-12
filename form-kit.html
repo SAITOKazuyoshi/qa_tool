@@ -28,6 +28,8 @@
   h2{font-size:18px;margin:0 0 4px;}
   .note{color:var(--ink-soft);font-size:13px;margin:0 0 14px;}
   label{display:block;font-size:12.5px;color:var(--ink-soft);margin:12px 0 4px;}
+  label.inline-check{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink);margin:0 0 10px;cursor:pointer;}
+  label.inline-check input{width:auto;margin:0;}
   input[type=text],input[type=url]{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:15px;}
   canvas{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:8px;margin-top:14px;background:#fff;}
   .btn-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;}
@@ -111,6 +113,7 @@
   <section>
     <h2>3. QRコード案内（スライド 1920×1080）</h2>
     <p class="note">開演前や休憩中に会場のスクリーンへ映したり、Zoomで画面共有したりして使います。Zoomのチャットには、フォームのURLもあわせて貼ってください。</p>
+    <label class="inline-check"><input type="checkbox" id="voteGuide">「聞きたい」の案内を入れる（サーバ版で「聞きたい」投票を使うセミナーでは自動で入ります）</label>
     <canvas id="slide" width="1920" height="1080"></canvas>
     <div class="btn-row">
       <button id="dlSlide" disabled>案内スライドを保存（PNG）</button>
@@ -250,6 +253,7 @@
   }
   function validUrl(u){ return /^https?:\/\/\S+$/.test(u); }
 
+  var HAND_PATH = 'M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5V4a1.5 1.5 0 0 1 3 0v7m0-5.5a1.5 1.5 0 0 1 3 0V12m0-3.5a1.5 1.5 0 0 1 3 0V15c0 3.9-3.1 7-7 7h-.6c-2.2 0-4.2-1.1-5.4-2.9L3.6 15.4a1.6 1.6 0 0 1 2.6-1.8L8 15.5';   // 参加者の画面（ask.html）の「聞きたい」ボタンと同じ手の形
   function drawSlide(){
     var cv = els.slide, ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
     ctx.clearRect(0, 0, W, H);
@@ -286,6 +290,24 @@
 
     ctx.font = "500 36px " + FONT; ctx.fillStyle = C.ink;
     ["① カメラでQRコードを読み取る", "② 所属と質問を入力して送信"].forEach(function(t){ ctx.fillText(t, x, y); y += 58; });
+    // 「聞きたい」投票を使うセミナー：出ている質問に手のボタンで「聞きたい」を押せることも伝える（参加者の画面と同じ手のアイコン）
+    if ($("voteGuide").checked){
+      y += 18;
+      var bh = 92, bw = maxW;
+      ctx.fillStyle = "#fff4dd"; ctx.strokeStyle = "#f2d39a"; ctx.lineWidth = 3;
+      roundRect(ctx, x - 6, y, bw, bh, 22); ctx.fill(); ctx.stroke();
+      // 手のアイコン（金色の丸に白い線の手）
+      var r = 32, cx = x + 44, cy = y + bh / 2;
+      ctx.fillStyle = C.gold; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.save(); ctx.translate(cx - 21, cy - 21); ctx.scale(42 / 24, 42 / 24);
+      var hand = new Path2D(HAND_PATH);
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.stroke(hand);   // 塗ると形がつぶれるので線だけ
+      ctx.restore();
+      ctx.fillStyle = C.ink; ctx.textBaseline = "middle";
+      ctx.font = "700 34px " + FONT; ctx.fillText("③ ほかの人の質問にも「聞きたい」", x + 96, cy - 18);
+      ctx.font = "500 27px " + FONT; ctx.fillStyle = C.soft; ctx.fillText("質問を送ったあとの画面で、手のボタンを押せます", x + 96, cy + 22);
+      ctx.textBaseline = "top";
+    }
 
     // 下：講演名・講師
     var title = els.title.value.trim(), speaker = els.speaker.value.trim();
@@ -369,6 +391,7 @@
   els.paperCats.addEventListener("input", drawPaper);
   els.printPaper.addEventListener("click", function(){ window.print(); });
   window.addEventListener("resize", fitPaperPreview);
+  $("voteGuide").addEventListener("change", redraw);
   els.formUrl.addEventListener("input", function(){ store("formUrl", els.formUrl.value.trim()); redraw(); });
   els.formUrl.value = load("formUrl");
 
@@ -400,6 +423,8 @@
       if (typeof cfg.speaker === "string") els.speaker.value = cfg.speaker.trim();
       // サーバ版でコエミルの質問フォームを使うセミナーは、そのフォーム（ask.html）の URL を QR にする
       if (typeof cfg.askUrl === "string" && cfg.askUrl) cfg.formUrl = new URL(cfg.askUrl, location.href).href;
+      // 「聞きたい」投票を使うセミナーは、案内スライドに「聞きたい」の手順を入れる
+      $("voteGuide").checked = typeof cfg.voteColumn === "string" && cfg.voteColumn !== "";
       // 紙の質問用紙のカテゴリ：設定に categories（サーバ版では質問フォームのカテゴリ）があれば、それを使う。
       // 空の配列なら、フォームでカテゴリを聞かないので用紙にもチェック欄を出さない
       if (Array.isArray(cfg.categories)) els.paperCats.value = cfg.categories.map(function(c){ return String(c).trim(); }).filter(Boolean).join("、");
