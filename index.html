@@ -694,7 +694,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.19";
+  var APP_VERSION = "1.20";
   var APP_DATE = "2026-12-12";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
@@ -1276,8 +1276,20 @@
     document.body.classList.toggle("no-questions", questions.length === 0);   // 0件のときは投影モードでQR案内を出す
     showStatus(questions.length + " 件の質問を集計しました" + extractModeLabel() +
       (hiddenPre ? "（事前質問 " + hiddenPre + " 件は非表示中）" : "") + "。", "ok");
+    if (state.autoReport) startAutoReport();
   }
   els.aggregateBtn.addEventListener("click", runAggregate);
+  // サーバ版：管理画面の「開催レポート」から開いたとき（?report=1）は、最初の集計のあとそのままレポートを作る。
+  // 形態素解析を使うセミナーは、辞書の準備ができる（または失敗する）まで最大60秒待つ
+  function startAutoReport(){
+    state.autoReport = false;
+    var t0 = Date.now();
+    (function wait(){
+      var st = state.tokenizerStatus;
+      if (st === "loading" && Date.now() - t0 < 60000){ setTimeout(wait, 500); return; }
+      els.reportBtn.click();
+    })();
+  }
 
   // ---------- ワードクラウド描画 ----------
   function renderWordCloud(freq){
@@ -2495,11 +2507,11 @@
           if (!cfg || cfg.server !== true) return null;
           state.server = true;
           if (cfg.serverError) return cfg;
-          if (cfg.seminar){
-            // フォーム素材づくりも同じセミナーで開く。管理画面への入口を出す
-            document.getElementById("kitLink").href = "form-kit.html?s=" + encodeURIComponent(cfg.seminar);
-          }
+          // サーバ版では、フォーム素材づくりと開催レポートは管理画面（セミナーの一覧）から開く。投影画面には管理画面への入口だけ出す
+          document.getElementById("kitLink").style.display = "none";
+          els.reportBtn.style.display = "none";
           document.getElementById("adminLink").style.display = "";
+          state.autoReport = /[?&]report=1(&|$)/.test(location.search);
           if (typeof cfg.surveyUrl === "string" && cfg.surveyUrl) setupSurvey(cfg.surveyUrl);
           state.answersCount = cfg.answersCount > 0 ? cfg.answersCount : 0;   // サーバ版の後日回答（開催レポートに章を足す）
           // コエミルの質問フォーム（ask.html）で集めるセミナー：質問0件のときのQR案内はそのフォームを指す
