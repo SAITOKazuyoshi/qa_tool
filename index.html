@@ -316,6 +316,11 @@
   .rp-sv-texts{margin:0;padding-left:1.3em;font-size:12.5px;line-height:1.55;}
   .rp-sv-texts li{margin:2px 0;white-space:pre-wrap;break-inside:avoid;}
   .rp-sv-texts .who{color:var(--ink-soft);font-size:.92em;margin-left:.3em;}
+  .rp-ans-item{break-inside:avoid;border-bottom:1px solid var(--line);padding:8px 0;}
+  .rp-ans-item p{margin:0;font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word;display:flex;gap:8px;}
+  .rp-ans-item b{flex-shrink:0;color:var(--green-deep);min-width:2.2em;}
+  .rp-ans-q{font-weight:700;} .rp-ans-q .who{font-weight:400;color:var(--ink-soft);font-size:.92em;}
+  .rp-ans-a{margin-top:4px !important;} .rp-ans-a b{color:#b97a12;}
   /* 余白は各ページの中身（.rp の内側の余白を各ページにくり返す）で取る。
      Chrome の印刷画面で「余白：なし」が選ばれていても、詰まって見えないようにするため。
      下の 10mm はページ番号用（「余白：なし」のときはページ番号だけ出ない） */
@@ -689,7 +694,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.16";
+  var APP_VERSION = "1.17";
   var APP_DATE = "2026-12-12";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
@@ -1953,6 +1958,7 @@
         '</div>' +
         '<div class="rp-list">' + voteHtml + '<h2>質問一覧（' + all.length + '件）</h2>' + listHtml + '</div>' +
         (state.surveyUrl ? '<div class="rp-survey" id="rpSurvey"><h2>アンケート結果</h2><p class="rp-note">読み込んでいます…</p></div>' : '') +
+        (state.answersCount ? '<div class="rp-survey rp-ans" id="rpAnswers"><h2>後日回答</h2><p class="rp-note">読み込んでいます…</p></div>' : '') +
         '</td></tr></tbody></table>' +
       '</div>';
     document.body.classList.add("reporting");
@@ -1960,9 +1966,10 @@
 
     var printBtn = document.getElementById("rpPrint");
     // ワードクラウドとアンケート結果の両方が出来上がってから印刷できるようにする
-    var pending = 1 + (state.surveyUrl ? 1 : 0);
+    var pending = 1 + (state.surveyUrl ? 1 : 0) + (state.answersCount ? 1 : 0);
     function enablePrint(){ if (--pending > 0) return; printBtn.disabled = false; printBtn.textContent = "印刷・PDFに保存"; }
     if (state.surveyUrl) loadReportSurvey(enablePrint);
+    if (state.answersCount) loadReportAnswers(enablePrint);
     if (allWords.length){
       renderReportCloud(allWords, wordCat, colorMap, function(url){
         var box = document.getElementById("rpCloudBox");
@@ -1996,6 +2003,29 @@
           if (!j){ box.innerHTML = '<h2>アンケート結果</h2><p class="rp-note">アンケート結果を読み込めませんでした。</p>'; }
           else if (!j.count){ box.parentNode.removeChild(box); }
           else { box.innerHTML = reportSurveyHtml(j); }
+        }
+        done();
+      });
+  }
+  // サーバ版：後日回答（講師から後日受け取った回答）をレポートの最後に載せる
+  function loadReportAnswers(done){
+    fetch(apiUrl("api/admin-answers.php"), { cache: "no-store" })
+      .then(function(res){ return res.ok ? res.json() : null; })
+      .catch(function(){ return null; })
+      .then(function(j){
+        var box = document.getElementById("rpAnswers");
+        if (box){
+          var list = j && j.questions ? j.questions.filter(function(q){ return q.answer; }) : null;
+          if (!list){ box.innerHTML = '<h2>後日回答</h2><p class="rp-note">後日回答を読み込めませんでした。</p>'; }
+          else if (!list.length){ box.parentNode.removeChild(box); }
+          else {
+            list.sort(function(a, b){ return (a.time || 0) - (b.time || 0); });
+            box.innerHTML = '<h2>後日回答（' + list.length + '件）</h2>' + list.map(function(q, i){
+              return '<div class="rp-ans-item"><p class="rp-ans-q"><b>Q' + (i + 1) + '</b>' + escapeHtml(q.body) +
+                ((q.category || q.org) ? '<span class="who">（' + escapeHtml([q.category, q.org].filter(Boolean).join("・")) + '）</span>' : '') + '</p>' +
+                '<p class="rp-ans-a"><b>A</b>' + escapeHtml(q.answer) + '</p></div>';
+            }).join("");
+          }
         }
         done();
       });
@@ -2469,6 +2499,7 @@
           }
           document.getElementById("adminLink").style.display = "";
           if (typeof cfg.surveyUrl === "string" && cfg.surveyUrl) setupSurvey(cfg.surveyUrl);
+          state.answersCount = cfg.answersCount > 0 ? cfg.answersCount : 0;   // サーバ版の後日回答（開催レポートに章を足す）
           // コエミルの質問フォーム（ask.html）で集めるセミナー：質問0件のときのQR案内はそのフォームを指す
           if (typeof cfg.askUrl === "string" && cfg.askUrl) cfg.formUrl = new URL(cfg.askUrl, location.href).href;
           cfg.csvUrl = cfg.dataUrl || "api/questions.php";
