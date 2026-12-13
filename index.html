@@ -547,9 +547,9 @@
         <button id="loadBtn" class="src-input">読み込む</button>
         <label class="checkline"><input type="checkbox" id="autoRefresh"> 自動更新</label>
         <select id="refreshInterval" style="width:auto;">
-          <option value="5000">5秒ごと（テスト用）</option>
+          <option value="5000">5秒ごと（コエミルの質問フォーム向け）</option>
           <option value="15000">15秒ごと（テスト用）</option>
-          <option value="30000">30秒ごと</option>
+          <option value="30000">30秒ごと（Googleフォーム向け）</option>
           <option value="60000" selected>60秒ごと</option>
           <option value="300000">5分ごと</option>
         </select>
@@ -694,7 +694,7 @@
   "use strict";
 
   // ---- バージョン（機能を変えたら上げる。manual.html・README の更新履歴も合わせる） ----
-  var APP_VERSION = "1.21";
+  var APP_VERSION = "1.22";
   var APP_DATE = "2026-12-13";
   var VERSION_TEXT = "Ver. " + APP_VERSION + "（" + APP_DATE + "）";
   window.KOEMIRU_VERSION = APP_VERSION;
